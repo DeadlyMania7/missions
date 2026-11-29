@@ -37,9 +37,10 @@
   .syncinfo { font-size: .82rem; color: var(--muted); margin: 6px 0 16px; }
 
   form.add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-  form.add input[type=text] { flex: 1 1 200px; }
+  form.add textarea { flex: 1 1 200px; min-height: 48px; }
+  textarea { resize: none; overflow: hidden; line-height: 1.4; display: block; }
   form.add select { flex: 1 1 100%; }
-  input[type=text], input[type=email], input[type=password], select {
+  input[type=text], input[type=email], input[type=password], select, textarea {
     font: inherit; padding: 13px 14px; border-radius: 10px; border: 1.5px solid var(--line);
     background: var(--card); color: var(--ink); min-width: 0; }
   input:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
@@ -69,8 +70,8 @@
   .kids li { display: flex; align-items: center; gap: 12px; padding: 9px 8px 9px 40px; }
   .kids li.hint { color: var(--muted); font-size: .9rem; padding-bottom: 14px; }
   .txt { flex: 1; min-width: 0; word-break: break-word; line-height: 1.35; }
-  .txt { cursor: text; }
-  input.edit { flex: 1; padding: 8px 10px; }
+  .txt { cursor: text; white-space: pre-wrap; }
+  .edit { flex: 1; min-width: 0; padding: 8px 10px; }
   .footer { margin-top: 32px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
   li.done .txt { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--mark); text-decoration-thickness: 3px; }
 
@@ -89,6 +90,23 @@
   .tag { flex: none; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-size: .72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
   .icon.pin.on { color: #ff0000; }
+  .sechead { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 8px; }
+  .sechead .title { background: transparent; color: var(--ink); font-weight: 600; padding: 8px 0; display: flex; align-items: center; gap: 8px; font-size: .95rem; }
+  #notesSec.closed .chev { transform: rotate(-90deg); }
+  #notesSec.closed #notesList { display: none; }
+  .hintmsg { color: var(--warn); font-size: .85rem; padding: 6px 2px 10px; }
+  .note { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+  .nhead { display: flex; align-items: center; }
+  .nmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: transparent; color: var(--ink);
+    text-align: left; padding: 13px 8px 13px 14px; border-radius: 0; font-weight: 600; }
+  .nmain:hover { background: var(--hover); }
+  .nmain svg { flex: none; color: var(--muted); }
+  .ntitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .note.closed .chev { transform: rotate(-90deg); }
+  .note.closed textarea.nbody { display: none; }
+  textarea.nbody { width: 100%; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 12px 14px;
+    min-height: 96px; background: transparent; color: var(--ink); font: inherit; line-height: 1.5; }
+  .tedit { flex: 1; min-width: 0; margin: 6px 6px 6px 10px; padding: 8px 10px; }
   .empty { text-align: center; color: var(--muted); padding: 36px 8px; }
   #login { max-width: 360px; margin: 14vh auto 0; display: flex; flex-direction: column; gap: 10px; }
   #login h1 { margin-bottom: 8px; }
@@ -125,7 +143,7 @@
     <div class="syncinfo" id="syncInfo"></div>
 
     <form class="add" id="addForm">
-      <input type="text" id="newText" placeholder="Yeni görev yaz" autocomplete="off" maxlength="500">
+      <textarea id="newText" rows="1" placeholder="Yeni görev yaz" autocomplete="off" maxlength="500"></textarea>
       <button type="submit">Ekle</button>
       <select id="folderSel" aria-label="Klasör"></select>
     </form>
@@ -135,6 +153,17 @@
       <button class="ghost" id="clearDone" type="button" hidden>Tamamlananları sil</button>
     </div>
 
+    <div id="pinsBox"></div>
+
+    <section id="notesSec">
+      <div class="sechead">
+        <button class="title" id="notesToggle" type="button"><span id="notesChev"></span><span>Notlar</span><span class="count" id="notesCount"></span></button>
+        <button class="ghost" id="newNote" type="button">+ Yeni not</button>
+      </div>
+      <div class="hintmsg" id="notesMsg" hidden></div>
+      <div id="notesList"></div>
+    </section>
+
     <div id="list"></div>
     <div class="empty" id="empty" hidden>Henüz görev yok. Yukarıya ilk görevini yaz.</div>
 
@@ -143,7 +172,7 @@
       <button class="ghost" id="restoreBtn" type="button">Yedekten yükle</button>
       <button class="ghost" id="logout" type="button">Çıkış yap</button>
     </div>
-    <div style="margin-top:14px;text-align:center;color:var(--muted);font-size:.72rem" id="ver">sürüm: sabitleme-2</div>
+    <div style="margin-top:14px;text-align:center;color:var(--muted);font-size:.72rem" id="ver">sürüm: notlar-1</div>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   </main>
 </div>
@@ -175,6 +204,7 @@ const db = initializeFirestore(app, {
 });
 const tasksCol = collection(db, "tasks");
 const foldersCol = collection(db, "folders");
+const notesCol = collection(db, "notes");
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status");
@@ -284,7 +314,7 @@ statusEl.addEventListener("click", async () => {
 /* ---------- Giriş ---------- */
 onAuthStateChanged(auth, (user) => {
   if (user) { $("login").hidden = true; $("app").hidden = false; start(); }
-  else { stop(); tasks = []; folders = []; render(); $("app").hidden = true; $("login").hidden = false; }
+  else { stop(); tasks = []; folders = []; notes = []; render(); renderNotes(); $("app").hidden = true; $("login").hidden = false; }
 });
 $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -299,7 +329,7 @@ $("login").addEventListener("submit", async (e) => {
 });
 $("logout").addEventListener("click", async () => {
   if (pendingWrites && !confirm("Senkron olmamış görevler var. Çıkış yaparsan bu görevler kaybolur. Çıkılsın mı?")) return;
-  stop(); tasks = []; folders = []; render();
+  stop(); tasks = []; folders = []; notes = []; render(); renderNotes();
   try {
     await signOut(auth);
     await terminate(db);
@@ -310,9 +340,9 @@ $("logout").addEventListener("click", async () => {
 });
 
 /* ---------- Veri ---------- */
-let tasks = [], folders = [], unsubs = [];
+let tasks = [], folders = [], notes = [], notesErr = "", unsubs = [], renderPending = false;
 const collapsed = new Set(JSON.parse(store.get("collapsed") || "[]"));
-let pendT = false, pendF = false;
+let pendT = false, pendF = false, pendN = false;
 
 function start() {
   if (unsubs.length) return;
@@ -333,14 +363,24 @@ function start() {
   };
   unsubs.push(onSnapshot(query(tasksCol, orderBy("createdAt", "desc")), { includeMetadataChanges: true }, (snap) => {
     tasks = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    pendT = snap.metadata.hasPendingWrites; pendingWrites = pendT || pendF;
+    pendT = snap.metadata.hasPendingWrites; pendingWrites = pendT || pendF || pendN;
     errMsg = ""; firstErr = ""; retryDelay = 5000; markSynced(snap); updateStatus(); render();
   }, onErr));
   unsubs.push(onSnapshot(query(foldersCol, orderBy("createdAt", "asc")), { includeMetadataChanges: true }, (snap) => {
     folders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    pendF = snap.metadata.hasPendingWrites; pendingWrites = pendT || pendF;
+    pendF = snap.metadata.hasPendingWrites; pendingWrites = pendT || pendF || pendN;
     errMsg = ""; firstErr = ""; retryDelay = 5000; markSynced(snap); updateStatus(); render();
   }, onErr));
+  unsubs.push(onSnapshot(query(notesCol, orderBy("createdAt", "asc")), { includeMetadataChanges: true }, (snap) => {
+    notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    pendN = snap.metadata.hasPendingWrites; pendingWrites = pendT || pendF || pendN;
+    notesErr = ""; markSynced(snap); updateStatus(); renderNotes();
+  }, (err) => {
+    // Notlardaki bir hata görev ve klasör senkronunu durdurmasın.
+    console.error(err);
+    notesErr = (err && err.code) || "bilinmiyor";
+    renderNotes();
+  }));
 }
 function stop() { unsubs.forEach((u) => u()); unsubs = []; }
 
@@ -357,6 +397,15 @@ const ICON_CHEV = '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" 
 const ICON_PIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/><path d="M12 14v7"/></svg>';
 const ICON_PIN_ON = ICON_PIN.replace('fill="none"', 'fill="currentColor"');
 
+const ICON_NOTE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>';
+const isTouch = !matchMedia("(pointer: fine)").matches;
+// Yazı uzadıkça kutu alta doğru büyür.
+function autoGrow(ta) {
+  if (!ta.offsetParent) return; // gizliyken ölçülemez
+  ta.style.height = "auto";
+  ta.style.height = ta.scrollHeight + 2 + "px";
+}
+
 function taskRow(t, extraClass, showFolder) {
   const li = el("li", { className: (t.done ? "done " : "") + (extraClass || "") });
   const cb = el("input", { type: "checkbox", className: "chk", checked: !!t.done });
@@ -365,20 +414,23 @@ function taskRow(t, extraClass, showFolder) {
   const txt = el("span", { className: "txt", textContent: t.text });
   txt.title = "Düzenlemek için dokun";
   txt.addEventListener("click", () => {
-    const inp = el("input", { type: "text", className: "edit", value: t.text, maxLength: 500 });
+    const inp = el("textarea", { className: "edit", value: t.text, maxLength: 500, rows: 1 });
     let finished = false;
     const finish = (save) => {
       if (finished) return; finished = true;
       const v = inp.value.trim();
-      if (save && v && v !== t.text) updateDoc(doc(db, "tasks", t.id), { text: v });
-      else inp.replaceWith(txt);
+      if (save && v && v !== t.text) { updateDoc(doc(db, "tasks", t.id), { text: v }); txt.textContent = v; }
+      inp.replaceWith(txt);
+      if (renderPending) { renderPending = false; render(); }
     };
+    inp.addEventListener("input", () => autoGrow(inp));
     inp.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); finish(true); }
-      else if (e.key === "Escape") finish(false);
+      if (e.key === "Escape") finish(false);
+      else if (e.key === "Enter" && !e.shiftKey && !isTouch && !e.isComposing) { e.preventDefault(); finish(true); }
     });
     inp.addEventListener("blur", () => finish(true));
-    txt.replaceWith(inp); inp.focus(); inp.select();
+    txt.replaceWith(inp); inp.focus(); autoGrow(inp);
+    inp.setSelectionRange(inp.value.length, inp.value.length);
   });
   const move = el("button", { className: "icon", type: "button", title: "Klasöre taşı" });
   move.innerHTML = ICON_STACK; move.setAttribute("aria-label", "Klasöre taşı");
@@ -402,6 +454,8 @@ function taskRow(t, extraClass, showFolder) {
 const openFirst = (a) => [...a.filter((t) => !t.done), ...a.filter((t) => t.done)];
 
 function render() {
+  const ae = document.activeElement;
+  if (ae && ae.classList && ae.classList.contains("edit")) { renderPending = true; return; }
   const root = $("list");
   const byFolder = new Map(folders.map((f) => [f.id, []]));
   const loose = [];
@@ -443,14 +497,16 @@ function render() {
     openFirst(loose).forEach((t) => ul.append(taskRow(t)));
     nodes.push(ul);
   }
+  const pinNodes = [];
   if (pinned.length) {
     const head = el("div", { className: "pinhead" });
     head.innerHTML = ICON_PIN_ON;
     head.append("Sabitlenenler");
     const ul = el("ul", { className: "pins" });
     pinned.forEach((t) => ul.append(taskRow(t, "", true)));
-    nodes.unshift(head, ul);
+    pinNodes.push(head, ul);
   }
+  $("pinsBox").replaceChildren(...pinNodes);
   root.replaceChildren(...nodes);
 
   // Klasör seçici
@@ -462,6 +518,126 @@ function render() {
   $("empty").hidden = tasks.length > 0 || folders.length > 0;
   $("clearDone").hidden = !tasks.some((t) => t.done);
 }
+
+/* ---------- Notlar ---------- */
+const noteViews = new Map();
+const openNotes = new Set(JSON.parse(store.get("openNotes") || "[]"));
+let notesClosed = store.get("notesClosed") === "1", focusNoteId = null;
+const saveOpen = () => store.set("openNotes", JSON.stringify([...openNotes]));
+const regrowNotes = () => noteViews.forEach((v, id) => { if (openNotes.has(id) && v.ta !== document.activeElement) autoGrow(v.ta); });
+$("notesChev").innerHTML = ICON_CHEV;
+
+function makeNoteView(n) {
+  const id = n.id;
+  const root = el("div", { className: "note" });
+  const main = el("button", { className: "nmain", type: "button" });
+  const title = el("span", { className: "ntitle" });
+  main.innerHTML = ICON_NOTE; main.append(title); main.insertAdjacentHTML("beforeend", ICON_CHEV);
+  const ren = el("button", { className: "icon", type: "button", textContent: "✎", title: "Başlığı düzenle" });
+  ren.setAttribute("aria-label", "Başlığı düzenle");
+  const del = el("button", { className: "icon del", type: "button", textContent: "×", title: "Notu sil" });
+  del.setAttribute("aria-label", "Notu sil");
+  const ta = el("textarea", { className: "nbody", placeholder: "Notunu yaz…", maxLength: 20000, rows: 3 });
+  root.append(el("div", { className: "nhead" }, main, ren, del), ta);
+  const v = { root, title, ta, data: n, lastSaved: "", timer: null };
+
+  main.addEventListener("click", () => {
+    openNotes.has(id) ? openNotes.delete(id) : openNotes.add(id);
+    saveOpen();
+    root.classList.toggle("closed", !openNotes.has(id));
+    if (openNotes.has(id)) autoGrow(ta);
+  });
+  ren.addEventListener("click", () => {
+    const inp = el("input", { type: "text", className: "tedit", value: v.data.title, maxLength: 100 });
+    let fin = false;
+    const finish = (save) => {
+      if (fin) return; fin = true;
+      const val = inp.value.trim();
+      if (save && val && val !== v.data.title) {
+        v.data.title = val; title.textContent = val;
+        updateDoc(doc(db, "notes", id), { title: val, updatedAt: Date.now() });
+      }
+      inp.replaceWith(main);
+    };
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      else if (e.key === "Escape") finish(false);
+    });
+    inp.addEventListener("blur", () => finish(true));
+    main.replaceWith(inp); inp.focus(); inp.select();
+  });
+  del.addEventListener("click", () => {
+    if (confirm("\"" + v.data.title + "\" notu silinsin mi?")) deleteDoc(doc(db, "notes", id));
+  });
+  const flush = () => {
+    clearTimeout(v.timer);
+    if (ta.value !== v.lastSaved) {
+      v.lastSaved = ta.value;
+      updateDoc(doc(db, "notes", id), { body: ta.value, updatedAt: Date.now() });
+    }
+  };
+  v.flush = flush;
+  ta.addEventListener("input", () => { autoGrow(ta); clearTimeout(v.timer); v.timer = setTimeout(flush, 700); });
+  ta.addEventListener("blur", flush);
+  return v;
+}
+
+function renderNotes() {
+  const list = $("notesList");
+  const msg = $("notesMsg");
+  msg.hidden = !notesErr;
+  if (notesErr) msg.textContent = notesErr === "permission-denied"
+    ? "Notlar için Firebase kuralına notes bölümünü eklemen gerekiyor."
+    : "Notlar yüklenemedi (" + notesErr + ").";
+  $("notesCount").textContent = notes.length ? String(notes.length) : "";
+  $("notesSec").classList.toggle("closed", notesClosed);
+
+  const ids = new Set(notes.map((n) => n.id));
+  noteViews.forEach((v, id) => { if (!ids.has(id)) { v.root.remove(); noteViews.delete(id); } });
+  notes.forEach((n) => {
+    let v = noteViews.get(n.id);
+    if (!v) {
+      v = makeNoteView(n); noteViews.set(n.id, v);
+      v.root.classList.toggle("closed", !openNotes.has(n.id));
+    }
+    v.data = n;
+    v.title.textContent = n.title;
+    const body = typeof n.body === "string" ? n.body : "";
+    // Yazarken ya da kaydedilmemiş değişiklik varken senin metnini ezmeyiz.
+    if (document.activeElement !== v.ta && v.ta.value === v.lastSaved && v.ta.value !== body) {
+      v.ta.value = body; v.lastSaved = body;
+    }
+  });
+  // Mevcut notlara dokunmadan yenileri doğru yere ekle (yazarken imleç kaybolmasın).
+  let ref = list.firstChild;
+  notes.forEach((n) => {
+    const root = noteViews.get(n.id).root;
+    if (root === ref) ref = ref.nextSibling;
+    else list.insertBefore(root, ref);
+  });
+  regrowNotes();
+  if (focusNoteId && noteViews.has(focusNoteId)) {
+    const v = noteViews.get(focusNoteId); focusNoteId = null;
+    v.root.classList.remove("closed"); autoGrow(v.ta); v.ta.focus();
+  }
+}
+$("notesToggle").addEventListener("click", () => {
+  notesClosed = !notesClosed; store.set("notesClosed", notesClosed ? "1" : "0");
+  $("notesSec").classList.toggle("closed", notesClosed);
+  regrowNotes();
+});
+$("newNote").addEventListener("click", () => {
+  const used = new Set(notes.map((n) => n.title));
+  let i = 1; while (used.has("notlar-" + i)) i++;
+  const id = crypto.randomUUID();
+  openNotes.add(id); saveOpen();
+  focusNoteId = id;
+  if (notesClosed) { notesClosed = false; store.set("notesClosed", "0"); }
+  setDoc(doc(db, "notes", id), { title: "notlar-" + i, body: "", createdAt: Date.now(), updatedAt: Date.now() });
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) noteViews.forEach((v) => v.flush()); });
+window.addEventListener("pagehide", () => noteViews.forEach((v) => v.flush()));
+window.addEventListener("resize", regrowNotes);
 
 /* ---------- Menüler ---------- */
 const sheet = $("sheet");
@@ -507,7 +683,11 @@ $("addForm").addEventListener("submit", (e) => {
   if (!text) return;
   // Çevrimdışıyken await etme: yerel kayda hemen yazılır, bağlantı gelince gönderilir.
   setDoc(doc(db, "tasks", crypto.randomUUID()), { text, done: false, createdAt: Date.now(), folderId: $("folderSel").value || null });
-  input.value = ""; input.focus();
+  input.value = ""; autoGrow(input); input.focus();
+});
+$("newText").addEventListener("input", (e) => autoGrow(e.target));
+$("newText").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !isTouch && !e.isComposing) { e.preventDefault(); $("addForm").requestSubmit(); }
 });
 $("newFolder").addEventListener("click", () => {
   const name = (prompt("Klasör adı") || "").trim();
@@ -526,6 +706,7 @@ $("backupBtn").addEventListener("click", () => {
   const data = {
     app: "gorevler", version: 1, exportedAt: new Date().toISOString(),
     folders: folders.map((f) => ({ id: f.id, name: f.name, createdAt: f.createdAt })),
+    notes: notes.map((n) => ({ id: n.id, title: n.title, body: n.body || "", createdAt: n.createdAt, updatedAt: n.updatedAt || 0 })),
     tasks: tasks.map((t) => ({ id: t.id, text: t.text, done: !!t.done, createdAt: t.createdAt, folderId: t.folderId || null, pinned: !!t.pinned, pinnedAt: t.pinnedAt || 0 }))
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -543,11 +724,14 @@ $("restoreFile").addEventListener("change", async (e) => {
     const okId = (s) => typeof s === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(s);
     const fl = (Array.isArray(data.folders) ? data.folders : []).filter((f) => okId(f.id) && typeof f.name === "string" && f.name.trim() && f.name.length <= 100);
     const tk = (Array.isArray(data.tasks) ? data.tasks : []).filter((t) => okId(t.id) && typeof t.text === "string" && t.text.trim() && t.text.length <= 500);
-    if (!fl.length && !tk.length) { alert("Bu dosyada geri yüklenecek görev bulunamadı."); return; }
-    if (!confirm(fl.length + " klasör ve " + tk.length + " görev yüklenecek. Aynı kimlikli kayıtların üzerine yazılır, diğerlerine dokunulmaz. Devam edilsin mi?")) return;
+    const nt = (Array.isArray(data.notes) ? data.notes : []).filter((n) => okId(n.id) && typeof n.title === "string" && n.title.trim() && n.title.length <= 100 && typeof n.body === "string" && n.body.length <= 20000);
+    if (!fl.length && !tk.length && !nt.length) { alert("Bu dosyada geri yüklenecek görev bulunamadı."); return; }
+    if (!confirm(fl.length + " klasör, " + tk.length + " görev ve " + nt.length + " not yüklenecek. Aynı kimlikli kayıtların üzerine yazılır, diğerlerine dokunulmaz. Devam edilsin mi?")) return;
     const ops = [
       ...fl.map((f) => [doc(db, "folders", f.id), { name: f.name.trim(), createdAt: Number(f.createdAt) || Date.now() }]),
       ...tk.map((t) => [doc(db, "tasks", t.id), { text: t.text.trim(), done: !!t.done, createdAt: Number(t.createdAt) || Date.now(), folderId: okId(t.folderId) ? t.folderId : null, pinned: !!t.pinned, pinnedAt: Number(t.pinnedAt) || 0 }])
+      ,
+      ...nt.map((n) => [doc(db, "notes", n.id), { title: n.title.trim(), body: n.body, createdAt: Number(n.createdAt) || Date.now(), updatedAt: Number(n.updatedAt) || Date.now() }])
     ];
     for (let i = 0; i < ops.length; i += 400) {
       const b = writeBatch(db);
