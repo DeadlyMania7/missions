@@ -105,7 +105,7 @@
   .note.closed .chev { transform: rotate(-90deg); }
   .note.closed textarea.nbody { display: none; }
   textarea.nbody { width: 100%; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 12px 14px;
-    min-height: 96px; background: transparent; color: var(--ink); font: inherit; line-height: 1.5; }
+    min-height: 0; background: transparent; color: var(--ink); font: inherit; line-height: 1.5; }
   .tedit { flex: 1; min-width: 0; margin: 6px 6px 6px 10px; padding: 8px 10px; }
   .empty { text-align: center; color: var(--muted); padding: 36px 8px; }
   #login { max-width: 360px; margin: 14vh auto 0; display: flex; flex-direction: column; gap: 10px; }
@@ -172,7 +172,7 @@
       <button class="ghost" id="restoreBtn" type="button">Yedekten yükle</button>
       <button class="ghost" id="logout" type="button">Çıkış yap</button>
     </div>
-    <div style="margin-top:14px;text-align:center;color:var(--muted);font-size:.72rem" id="ver">sürüm: notlar-1</div>
+    <div style="margin-top:14px;text-align:center;color:var(--muted);font-size:.72rem" id="ver">sürüm: notlar-2</div>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   </main>
 </div>
@@ -537,7 +537,7 @@ function makeNoteView(n) {
   ren.setAttribute("aria-label", "Başlığı düzenle");
   const del = el("button", { className: "icon del", type: "button", textContent: "×", title: "Notu sil" });
   del.setAttribute("aria-label", "Notu sil");
-  const ta = el("textarea", { className: "nbody", placeholder: "Notunu yaz…", maxLength: 20000, rows: 3 });
+  const ta = el("textarea", { className: "nbody", placeholder: "Notunu yaz…", maxLength: 20000, rows: 1 });
   root.append(el("div", { className: "nhead" }, main, ren, del), ta);
   const v = { root, title, ta, data: n, lastSaved: "", timer: null };
 
